@@ -1,10 +1,25 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from .config import get_settings
 from .api.router import api_router
+from .core.s3 import create_bucket, get_s3_client
 from .middleware import RequestLoggingMiddleware
-from .exceptions import register_exception_handlers
+from cognify_ai.app.core.exceptions import register_exception_handlers
 from .core.request_logging import setup_logging
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Manage application lifecycle: startup and shutdown."""
+    settings = get_settings()
+
+    # Startup
+    create_bucket(get_s3_client(), settings.aws_s3_bucket, settings.aws_region)
+    yield
+
+    # Shutdown
 
 
 def create_app() -> FastAPI:
@@ -18,6 +33,7 @@ def create_app() -> FastAPI:
         debug=settings.debug,
         docs_url="/docs" if settings.debug else None,
         redoc_url="/redoc" if settings.debug else None,
+        lifespan=lifespan,
     )
 
     application.add_middleware(RequestLoggingMiddleware)
@@ -33,3 +49,8 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+
+
+@app.get("/")
+async def root():
+    return {"message": f"Welcome to {get_settings().app_name}"}

@@ -1,0 +1,16 @@
+services:
+  floci:
+    image: docker.io/floci/floci:latest
+    container_name: cognify-floci
+    ports:
+      - "4566:4566"
+    volumes:
+      - floci_data:/app/data
+    environment:
+      FLOCI_STORAGE_MODE: hybrid
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+    restart: unless-stopped
+
+volumes:
+  floci_data:
+    name: cognify_floci_data

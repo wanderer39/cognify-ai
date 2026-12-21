@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     debug: bool = False
     environment: str = "development"
 
+    # S3
+    aws_endpoint_url: str | None = None
+    aws_access_key_id: str | None = None
+    aws_secret_access_key: str | None = None
+    aws_region: str = "ap-south-1"
+    aws_s3_bucket: str
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
