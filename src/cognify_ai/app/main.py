@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from .config import get_settings
 from .api.router import api_router
 from .core.s3 import create_bucket, get_s3_client
+from .database import dispose_db_engine
 from .middleware import RequestLoggingMiddleware
 from cognify_ai.app.core.exceptions import register_exception_handlers
 from .core.request_logging import setup_logging
@@ -20,6 +21,7 @@ async def lifespan(_: FastAPI):
     yield
 
     # Shutdown
+    await dispose_db_engine()
 
 
 def create_app() -> FastAPI:

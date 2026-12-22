@@ -6,6 +6,7 @@ from mypy_boto3_s3.client import S3Client
 from cognify_ai.app.config import Settings, get_settings
 from cognify_ai.app.core.s3 import get_s3_client
 from cognify_ai.app.core.types import S3File
+from cognify_ai.app.workers.ingestion_tasks import process_uploaded_file
 
 from cognify_ai.app.services.file import (
     upload_file_service,
@@ -31,7 +32,8 @@ def upload_file(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> UploadResponse:
     key: str = upload_file_service(s3_client=s3_client, file=file.file, filename=file.filename, bucket=settings.aws_s3_bucket)
-    return UploadResponse(key=key, filename=file.filename)
+    task = process_uploaded_file.delay(key=key, bucket=settings.aws_s3_bucket)
+    return UploadResponse(key=key, filename=file.filename, job_id=task.id)
 
 
 @router.get("", response_model=FileListResponse)

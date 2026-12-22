@@ -1,6 +1,6 @@
 # Cognify AI
 
-**Cognify AI** is a document and dataset intelligence platform. It ingests PDFs, CSVs, and Parquet files, then answers questions using document retrieval,
+**Cognify AI** is a document and dataset intelligence platform. It ingests PDFs and Parquet files, then answers questions using document retrieval,
 SQL-based analysis, and specialist AI agents.
 
 > **Architecture principle:** Models are configurable, replaceable providers. The system depends on stable interfaces-not specific model names.
@@ -65,7 +65,7 @@ flowchart TD
 2. The API creates the relevant database record and queues a Celery job.
 3. A worker parses or registers the file, enriches content where applicable, and generates embeddings.
 4. Chunks, vectors, and metadata are upserted into PostgreSQL.
-5. CSV and Parquet rows remain in object storage and are queried directly by DuckDB.
+5. Parquet rows remain in object storage and are queried directly by DuckDB.
 
 **Query**
 
@@ -85,7 +85,7 @@ flowchart TD
 | Object storage      | Floci locally; S3-compatible API | Store raw and curated files                    |
 | Relational database | PostgreSQL                       | Documents, datasets, jobs, and metadata        |
 | Vector search       | pgvector                         | Store and search embeddings                    |
-| Tabular analytics   | DuckDB                           | SQL over CSV and Parquet in object storage     |
+| Tabular analytics   | DuckDB                           | SQL over Parquet in object storage     |
 | Embeddings          | `nomic-embed-text`               | Create chunk and query vectors                 |
 | LLMs                | Configurable providers/models    | Enrichment, retrieval, analysis, and synthesis |
 
@@ -132,9 +132,9 @@ The dataset rows are **not copied into PostgreSQL**. DuckDB reads the CSV or Par
 
 | Store                 | Data                                                                               | Access pattern                                                    |
 |-----------------------|------------------------------------------------------------------------------------|-------------------------------------------------------------------|
-| S3-compatible storage | Original PDFs, CSVs, Parquet files, and optional curated artifacts                 | File storage; source of truth for uploaded files                  |
+| S3-compatible storage | Original PDFs, Parquet files, and optional curated artifacts                 | File storage; source of truth for uploaded files                  |
 | PostgreSQL + pgvector | Documents, datasets, jobs, chunks, metadata, vectors, audit and evaluation records | Relational queries, metadata filters, full-text and vector search |
-| DuckDB                | No persistent copy required                                                        | SQL queries directly over CSV and Parquet files                   |
+| DuckDB                | No persistent copy required                                                        | SQL queries directly over Parquet files                   |
 
 Suggested object organization:
 
@@ -239,7 +239,7 @@ When replacing a model:
 
 | Method | Endpoint | Purpose                                                 |
 |--------|----------|---------------------------------------------------------|
-| `POST` | `/files` | Upload a PDF, CSV, or Parquet file and queue ingestion. |
+| `POST` | `/files` | Upload a PDF or Parquet file and queue ingestion. |
 | `POST` | `/query` | Submit a question for agent orchestration.              |
 
 The upload endpoint should return an ingestion job identifier. Upload acceptance does not mean ingestion has completed.

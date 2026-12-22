@@ -6,6 +6,7 @@ from pydantic import BaseModel
 class UploadResponse(BaseModel):
     key: str
     filename: str | None = None
+    job_id: str | None = None
 
 
 class FileResponse(BaseModel):
