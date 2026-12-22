@@ -2,6 +2,8 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from cognify_ai.app.core.types import S3Region
+
 
 class Settings(BaseSettings):
 
@@ -21,7 +23,7 @@ class Settings(BaseSettings):
     aws_endpoint_url: str | None = None
     aws_access_key_id: str | None = None
     aws_secret_access_key: str | None = None
-    aws_region: str = "ap-south-1"
+    aws_region: S3Region = "ap-south-1"
     aws_s3_bucket: str
 
 

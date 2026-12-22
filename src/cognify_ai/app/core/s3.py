@@ -8,6 +8,7 @@ from mypy_boto3_s3 import S3Client
 
 from cognify_ai.app.config import Settings, get_settings
 from cognify_ai.app.core.exceptions import AppException
+from cognify_ai.app.core.types import S3Region
 
 logger = logging.getLogger(__name__)
 
@@ -38,11 +39,10 @@ def get_s3_client() -> S3Client:
     return create_s3_client(settings)
 
 
-def create_bucket(s3_client: S3Client, bucket_name, region='us-east-1') -> bool:
+def create_bucket(s3_client: S3Client, bucket_name: str, region: S3Region = 'us-east-1') -> bool:
     """Create an S3 bucket in a specified region
 
-    If a region is not specified, the bucket is created in the S3 default
-    region (us-east-1).
+    If a region is not specified, the bucket is created in the S3 default region (us-east-1).
 
     :param s3_client: S3 client
     :param bucket_name: Bucket to create
@@ -50,14 +50,13 @@ def create_bucket(s3_client: S3Client, bucket_name, region='us-east-1') -> bool:
     :return: True if bucket created, else False
     """
 
-    bucket_config = {}
-
-    if region != 'us-east-1':
-        bucket_config['CreateBucketConfiguration'] = {'LocationConstraint': region}
-
     # Create bucket
     try:
-        s3_client.create_bucket(Bucket=bucket_name, **bucket_config)
+        if region == "us-east-1":
+            s3_client.create_bucket(Bucket=bucket_name)
+        else:
+            s3_client.create_bucket(Bucket=bucket_name, CreateBucketConfiguration={"LocationConstraint": region})
+
         logger.info("S3 bucket created: %s", bucket_name)
     except ClientError as exc:
         error_code = exc.response.get("Error", {}).get("Code", "Unknown")

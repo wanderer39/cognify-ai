@@ -36,17 +36,17 @@ def validate_file_type(filename: str | None) -> str:
     return extension
 
 
-def upload_file(s3_client: S3Client, file: BinaryIO, filename: str | None, bucket: str, prefix: str = "uploads"):
+def upload_file_service(s3_client: S3Client, file: BinaryIO, filename: str | None, bucket: str, prefix: str = "uploads"):
     """Upload a file to an S3 bucket
 
     The key is generated server-side (never taken from the client filename).
     ContentType comes from our own extension map, not the client-sent header.
 
-    :param filename:
-    :param prefix:
     :param s3_client: S3 client
     :param file: File to upload
+    :param filename: The name of the file
     :param bucket: Bucket to upload to
+    :param prefix: The storage prefix to upload to
     :return: True if file was uploaded, else False
     """
 
