@@ -93,7 +93,19 @@ def _load_parquet_dataset(con: duckdb.DuckDBPyConnection, path: Path) -> dict[st
     :param path: Local path to the downloaded Parquet file
     :return: Mapping of column names to PyArrow ``Field`` metadata
     """
-    con.read_parquet(str(path)).create_view("dataset")
+    relation = con.read_parquet(str(path))
+    projection: list[str] = []
+
+    # Read NaN as NULL so it counts as empty in every statistic.
+    # The text comparison is deliberate: isnan() missed NaN in a FLOAT column read from Parquet.
+    for name, data_type in zip(relation.columns, relation.types):
+        column = _quote(name)
+        if str(data_type) in ("FLOAT", "DOUBLE"):
+            projection.append(f"CASE WHEN {column}::VARCHAR IN ('nan', '-nan') THEN NULL ELSE {column} END AS {column}")
+        else:
+            projection.append(column)
+
+    relation.project(", ".join(projection)).create_view("dataset")
     schema = pq.read_schema(path)
 
     return {field.name: field for field in schema}

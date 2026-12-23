@@ -47,7 +47,7 @@ class ColumnCatalog(BaseModel):
 class DatasetCatalog(BaseModel):
     key: str
     filename: str
-    file_type: Literal["csv", "parquet"]
+    file_type: Literal["parquet"]
     size_bytes: int
     row_count: int
     column_count: int

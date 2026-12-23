@@ -1,13 +1,14 @@
 from collections.abc import AsyncGenerator
 from functools import lru_cache
 
+from sqlalchemy import create_engine, make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import get_settings
 
@@ -39,6 +40,28 @@ def get_db_session_factory() -> async_sessionmaker[AsyncSession]:
         expire_on_commit=False,
         autoflush=False,
     )
+
+
+@lru_cache(maxsize=1)
+def get_sync_session_factory() -> sessionmaker[Session]:
+    """Sessions for Celery workers, which run synchronous code.
+
+    Uses the same DATABASE_URL with the driver swapped to psycopg.
+    The engine is created on first use, so each forked worker process gets its own pool.
+    """
+    settings = get_settings()
+    url = make_url(settings.database_url).set(drivername="postgresql+psycopg")
+    engine = create_engine(
+        url,
+        echo=settings.debug,
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_timeout=settings.db_pool_timeout,
+        pool_recycle=settings.db_pool_recycle,
+        pool_pre_ping=True,
+    )
+
+    return sessionmaker(bind=engine, expire_on_commit=False)
 
 
 async def get_async_session() -> AsyncGenerator[AsyncSession, None]:

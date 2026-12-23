@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from .file import router as file_router
+from .file_router import router as file_router
 
 router = APIRouter()
 

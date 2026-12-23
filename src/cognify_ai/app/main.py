@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from .config import get_settings
 from .api.router import api_router
 from .core.s3 import create_bucket, get_s3_client
-from .database import dispose_db_engine
+from .database import dispose_db_engine, get_db_engine, Base
 from .middleware import RequestLoggingMiddleware
 from cognify_ai.app.core.exceptions import register_exception_handlers
 from .core.request_logging import setup_logging
@@ -18,6 +18,9 @@ async def lifespan(_: FastAPI):
 
     # Startup
     create_bucket(get_s3_client(), settings.aws_s3_bucket, settings.aws_region)
+    async with get_db_engine().begin() as connection:
+        # Creates missing tables only; it does not alter existing ones.
+        await connection.run_sync(Base.metadata.create_all)
     yield
 
     # Shutdown

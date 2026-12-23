@@ -28,7 +28,7 @@ Cognify AI has four main parts:
 | Query orchestration | Plan questions, route subtasks to specialist agents, and combine their results.    |
 | Evaluation          | Measure retrieval quality, answer quality, latency, cost, and robustness.          |
 
-**Supported inputs:** PDF, CSV, and Apache Parquet.
+**Supported inputs:** PDF and Apache Parquet.
 
 ## Architecture
 
