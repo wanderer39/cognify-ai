@@ -3,15 +3,18 @@ from pathlib import Path
 from typing import TypedDict, Concatenate, ParamSpec
 
 from celery import Task
-from mypy_boto3_s3 import S3Client
 from sqlalchemy.exc import OperationalError
 
+from cognify_ai.app.config import get_settings
 from cognify_ai.app.core.celery_app import celery_app
+from cognify_ai.app.core.llm import LLMUnavailableError, OllamaEmbedder, OllamaProvider
 from cognify_ai.app.core.s3 import get_s3_client
 from cognify_ai.app.database import get_sync_session_factory
 from cognify_ai.app.repositories.dataset_repository import upsert_dataset_catalog
 from cognify_ai.app.schemas.ingestion import DatasetCatalog
-from cognify_ai.app.services.ingestion import parse_pdf_document, register_dataset
+from cognify_ai.app.services.ingestion import register_dataset
+from cognify_ai.app.services.ingestion.embedding_service import embed_and_load
+from cognify_ai.app.services.ingestion.pdf_pipeline import run_pdf_pipeline
 
 logger = logging.getLogger(__name__)
 
@@ -48,9 +51,29 @@ def process_uploaded_file(self: Task[Concatenate[str, str, _P], IngestionTaskRes
     logger.info("Starting ingestion task %s for %s", self.request.id, key)
 
     if extension == ".pdf":
-        parsed = parse_pdf_document(s3_client=s3_client, bucket=bucket, key=key)
-        logger.info("Parsed PDF %s (%d pages)", key, parsed.page_count)
-        return {"status": "parsed", "file_type": "pdf", "result": parsed.model_dump()}
+        settings = get_settings()
+        llm = OllamaProvider(
+            base_url=settings.ollama_base_url,
+            model=settings.ingestion_enrichment_model,
+            timeout=settings.llm_timeout_seconds,
+        )
+
+        embedder = OllamaEmbedder(
+            base_url=settings.ollama_base_url,
+            model=settings.embedding_model,
+            timeout=settings.llm_timeout_seconds,
+        )
+
+        try:
+            processed = run_pdf_pipeline(s3_client=s3_client, bucket=bucket, key=key, llm=llm)
+            chunk_count = embed_and_load(processed, embedder, get_sync_session_factory(), prefix=settings.embedding_document_prefix)
+        except (LLMUnavailableError, OperationalError) as exc:
+            logger.warning("Temporary failure while ingesting %s: %s", key, type(exc).__name__)
+            raise self.retry(exc=exc) from exc
+
+        logger.info("Loaded PDF %s (%d pages, %d chunks)", key, processed.page_count, chunk_count)
+        result = processed.model_dump(exclude={"chunks"}) | {"chunk_count": chunk_count}
+        return {"status": "loaded", "file_type": "pdf", "result": result}
 
     if extension == ".parquet":
         catalog = register_dataset(s3_client=s3_client, bucket=bucket, key=key)

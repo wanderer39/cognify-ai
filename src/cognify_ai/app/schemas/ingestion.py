@@ -32,6 +32,67 @@ class ParsedDocument(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class Element(BaseModel):
+    """A paragraph, list, or table that belongs to one section."""
+
+    type: Literal["paragraph", "list", "table"]
+    page_numbers: list[int]
+    text: str = ""
+    items: list[str] = Field(default_factory=list)
+    rows: list[list[str]] = Field(default_factory=list)
+
+
+class Section(BaseModel):
+    """Node of the section tree. The root has level 0 and no title.
+
+    A section's own elements always come before its subsections in reading order.
+    """
+
+    title: str = ""
+    level: int = 0
+    page_number: int = 1
+    elements: list[Element] = Field(default_factory=list)
+    children: list["Section"] = Field(default_factory=list)
+
+
+class StructuredDocument(BaseModel):
+    key: str
+    filename: str
+    page_count: int
+    root: Section
+    warnings: list[str] = Field(default_factory=list)
+
+
+class Chunk(BaseModel):
+    chunk_id: str
+    document_id: str
+    chunk_index: int
+    text: str
+    token_count: int
+    page_numbers: list[int]
+    section_path: list[str] = Field(default_factory=list)
+    contains_table: bool = False
+
+
+class ChunkMetadata(BaseModel):
+    summary: str = ""
+    keywords: list[str] = Field(default_factory=list)
+    questions: list[str] = Field(default_factory=list)
+
+
+class EnrichedChunk(Chunk, ChunkMetadata):
+    pass
+
+
+class ProcessedDocument(BaseModel):
+    document_id: str
+    key: str
+    filename: str
+    page_count: int
+    chunks: list[EnrichedChunk]
+    warnings: list[str] = Field(default_factory=list)
+
+
 class ColumnCatalog(BaseModel):
     name: str
     data_type: str

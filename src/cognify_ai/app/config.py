@@ -55,6 +55,15 @@ class Settings(BaseSettings):
 
         return self
 
+    # LLM
+    ollama_base_url: str = "http://localhost:11434"
+    ingestion_enrichment_model: str = "qwen3:4b-instruct"
+    llm_timeout_seconds: float = 120.0
+    embedding_model: str = "nomic-embed-text"
+    # nomic-embed-text expects a task prefix. Queries must use "search_query: ".
+    embedding_document_prefix: str = "search_document: "
+
+
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     return Settings()

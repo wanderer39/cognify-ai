@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from sqlalchemy import text
 
 from .config import get_settings
 from .api.router import api_router
@@ -19,6 +20,8 @@ async def lifespan(_: FastAPI):
     # Startup
     create_bucket(get_s3_client(), settings.aws_s3_bucket, settings.aws_region)
     async with get_db_engine().begin() as connection:
+        # The vector type must exist before the chunk table is created.
+        await connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         # Creates missing tables only; it does not alter existing ones.
         await connection.run_sync(Base.metadata.create_all)
     yield
