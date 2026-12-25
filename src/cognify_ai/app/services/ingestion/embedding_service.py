@@ -21,7 +21,7 @@ def _embedding_input(chunk: EnrichedChunk, prefix: str) -> str:
     return prefix + "\n\n".join(part for part in (chunk.text, "\n".join(chunk.questions)) if part)
 
 
-def embed_chunks(chunks: list[EnrichedChunk], embedder: EmbeddingProvider, prefix: str = "") -> list[list[float]]:
+def _embed_chunks(chunks: list[EnrichedChunk], embedder: EmbeddingProvider, prefix: str = "") -> list[list[float]]:
     """Create one vector per chunk and check its shape.
 
     :raises LLMError: The model returned the wrong number of vectors or the wrong dimension
@@ -59,7 +59,7 @@ def embed_and_load(
 
     :return: Number of chunks stored
     """
-    vectors = embed_chunks(document.chunks, embedder, prefix)
+    vectors = _embed_chunks(document.chunks, embedder, prefix)
     rows = [
         {
             **chunk.model_dump(),

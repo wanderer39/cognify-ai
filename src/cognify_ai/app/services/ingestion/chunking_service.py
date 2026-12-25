@@ -26,7 +26,7 @@ SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+")
 TokenCounter = Callable[[str], int]
 
 
-def estimate_tokens(text: str) -> int:
+def _estimate_tokens(text: str) -> int:
     """Approximate the token count without loading a model-specific tokenizer."""
     return max(math.ceil(len(text.split()) * 4 / 3), math.ceil(len(text) / 4))
 
@@ -172,7 +172,7 @@ def chunk_document(
     document: StructuredDocument,
     min_tokens: int = MIN_TOKENS,
     max_tokens: int = MAX_TOKENS,
-    count: TokenCounter = estimate_tokens,
+    count: TokenCounter = _estimate_tokens,
 ) -> list[Chunk]:
     """Turn a structured document into ordered, citable chunks.
 
