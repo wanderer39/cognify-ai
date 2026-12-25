@@ -10,7 +10,7 @@ from cognify_ai.app.core.exceptions import AppException
 from cognify_ai.app.core.s3 import get_s3_client
 from cognify_ai.app.core.types import S3File
 from cognify_ai.app.database import get_sync_session_factory
-from cognify_ai.app.repositories.document_repository import get_document
+from cognify_ai.app.repositories.document_repository import get_document, get_documents_by_keys
 from cognify_ai.app.services.file.document_service import register_upload
 from cognify_ai.app.workers.ingestion_tasks import process_uploaded_file
 
@@ -20,12 +20,13 @@ from cognify_ai.app.services.file import (
     get_filename,
 )
 
-from cognify_ai.app.schemas.document import DocumentStatusResponse, DocumentUploadResponse
-from cognify_ai.app.schemas.file import (
-    FileDownloadResponse,
-    FileListResponse,
-    FileResponse,
+from cognify_ai.app.schemas.document import (
+    DocumentFileListResponse,
+    DocumentFileResponse,
+    DocumentStatusResponse,
+    DocumentUploadResponse,
 )
+from cognify_ai.app.schemas.file import FileDownloadResponse
 
 router = APIRouter(prefix="/file")
 
@@ -64,16 +65,31 @@ def upload_file(
     )
 
 
-@router.get("", response_model=FileListResponse)
+@router.get("", response_model=DocumentFileListResponse)
 def list_files(
     s3_client: Annotated[S3Client, Depends(get_s3_client)],
     settings: Annotated[Settings, Depends(get_settings)],
-) -> FileListResponse:
+    session_factory: Annotated[sessionmaker[Session], Depends(get_sync_session_factory)],
+) -> DocumentFileListResponse:
     files: list[S3File] = list_file_service(s3_client=s3_client, bucket=settings.aws_s3_bucket)
-    return FileListResponse(files=[FileResponse(**file) for file in files])
+
+    with session_factory() as session:
+        documents = get_documents_by_keys(session, [file["key"] for file in files])
+
+    items: list[DocumentFileResponse] = []
+    for file in files:
+
+        document = documents.get(file["key"])
+
+        items.append(DocumentFileResponse(
+            **file,
+            document_id=document.id if document else None,
+            status=document.status if document else None,
+        ))
+
+    return DocumentFileListResponse(files=items)
 
 
-# Must stay above the catch-all "/{key:path}" route.
 @router.get("/status/{document_id}", response_model=DocumentStatusResponse)
 def get_document_status(
     document_id: UUID,
@@ -86,6 +102,22 @@ def get_document_status(
             raise AppException(status_code=404, detail="Document not found.", error_code="DOCUMENT_NOT_FOUND")
 
         return DocumentStatusResponse.model_validate(document)
+
+
+@router.get("/download/{document_id}", response_model=FileDownloadResponse)
+def get_file_by_document_id(
+    document_id: UUID,
+    s3_client: Annotated[S3Client, Depends(get_s3_client)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    session_factory: Annotated[sessionmaker[Session], Depends(get_sync_session_factory)],
+) -> FileDownloadResponse:
+    with session_factory() as session:
+        document = get_document(session, str(document_id))
+
+    if document is None:
+        raise AppException(status_code=404, detail="Document not found.", error_code="DOCUMENT_NOT_FOUND")
+
+    return get_file(key=document.s3_key, s3_client=s3_client, settings=settings)
 
 
 @router.get("/{key:path}", response_model=FileDownloadResponse)

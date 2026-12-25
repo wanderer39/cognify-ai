@@ -29,6 +29,13 @@ def get_document_by_hash(session: Session, content_hash: str) -> Document | None
     return session.scalars(select(Document).where(Document.content_hash == content_hash)).one_or_none()
 
 
+def get_documents_by_keys(session: Session, keys: list[str]) -> dict[str, Document]:
+    """Map each S3 key that has a document row to that row."""
+    documents = session.scalars(select(Document).where(Document.s3_key.in_(keys)))
+
+    return {document.s3_key: document for document in documents}
+
+
 def update_document(session: Session, document_id: str, **values: object) -> None:
     session.execute(update(Document).where(Document.id == document_id).values(**values))
 
